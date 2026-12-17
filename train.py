@@ -1,6 +1,6 @@
 """SMS Spam Classifier — TF-IDF + Logistic Regression vs Multinomial Naive Bayes.
 
-Dataset: UCI SMS Spam Collection (5,574 labeled messages).
+Dataset: UCI SMS Spam Collection.
 Usage:  python train.py
 Outputs: metrics to stdout, confusion_matrix.png, model.joblib
 """
@@ -44,32 +44,38 @@ def build_pipelines() -> dict:
 
 
 def main() -> None:
-    df = load_data()
+    df = load_data().drop_duplicates(subset="text")
     x_train, x_test, y_train, y_test = train_test_split(
         df["text"], df["target"], test_size=0.2,
         stratify=df["target"], random_state=RANDOM_STATE)
     print(f"Train: {len(x_train)}  Test: {len(x_test)}  "
           f"Spam ratio: {df['target'].mean():.3f}\n")
 
+    x_fit, x_val, y_fit, y_val = train_test_split(
+        x_train, y_train, test_size=0.2, stratify=y_train, random_state=RANDOM_STATE)
     best_name, best_f1, best_model = None, -1.0, None
     for name, pipe in build_pipelines().items():
-        pipe.fit(x_train, y_train)
-        preds = pipe.predict(x_test)
-        f1 = f1_score(y_test, preds)
-        print(f"=== {name} ===")
-        print(classification_report(y_test, preds,
+        pipe.fit(x_fit, y_fit)
+        preds = pipe.predict(x_val)
+        f1 = f1_score(y_val, preds)
+        print(f"=== {name} (validation) ===")
+        print(classification_report(y_val, preds,
                                     target_names=["ham", "spam"], digits=3))
         if f1 > best_f1:
             best_name, best_f1, best_model = name, f1, pipe
 
+    best_model.fit(x_train, y_train)
     preds = best_model.predict(x_test)
+    test_f1 = f1_score(y_test, preds)
+    print("Held-out test results")
+    print(classification_report(y_test, preds, target_names=["ham", "spam"], digits=3))
     cm = confusion_matrix(y_test, preds)
     ConfusionMatrixDisplay(cm, display_labels=["ham", "spam"]).plot(
         cmap="Blues", colorbar=False)
-    plt.title(f"Confusion Matrix — {best_name} (spam F1={best_f1:.3f})")
+    plt.title(f"Confusion Matrix — {best_name} (spam F1={test_f1:.3f})")
     plt.savefig("confusion_matrix.png", dpi=150, bbox_inches="tight")
     joblib.dump(best_model, "model.joblib")
-    print(f"Best model: {best_name} (spam F1={best_f1:.3f}) "
+    print(f"Best model: {best_name} (spam F1={test_f1:.3f}) "
           f"-> model.joblib, confusion_matrix.png")
 
 
