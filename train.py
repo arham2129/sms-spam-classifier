@@ -1,6 +1,6 @@
 """SMS Spam Classifier — TF-IDF + Logistic Regression vs Multinomial Naive Bayes.
 
-Dataset: UCI SMS Spam Collection (5,574 labeled messages).
+Dataset: UCI SMS Spam Collection.
 Usage:  python train.py
 Outputs: metrics to stdout, confusion_matrix.png, model.joblib
 """
